@@ -63,6 +63,13 @@ export class Charger extends DurableObject<Env> {
     st.tally ??= newTally();
     st.tally.killed++;
     st.tally.lastKilled = `${new Date().toISOString().slice(0, 16)}Z ${reason.slice(0, 80)}`;
+    // A poll the platform stopped saw nothing either, so it counts toward the "not readable" notification.
+    const now = Date.now() / 1000;
+    st.blindSince ??= now;
+    if (!st.blindNotified && now - st.blindSince >= BLIND_NOTIFY_SECONDS) {
+      st.blindNotified = true;
+      await this.notify(`Cloudflare has been stopping the charger checks for ${BLIND_NOTIFY_SECONDS / 60} minutes (${reason.slice(0, 80)}), so plug-ins will not start by themselves.`);
+    }
     await this.ctx.storage.put('state', st);
     return showTally(st.tally);
   }
