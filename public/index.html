@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Car charger</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#15803d">
+<style>
+  :root { color-scheme: light dark; --accent: #15803d; }
+  body { font: 17px/1.45 system-ui, -apple-system, sans-serif; margin: 0 auto; max-width: 28rem;
+         padding: max(28px, env(safe-area-inset-top)) 20px 32px; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  p { margin: .6rem 0; }
+  .muted { opacity: .7; }
+  input, button { font: inherit; width: 100%; box-sizing: border-box; padding: .85rem 1rem; border-radius: .8rem; margin-top: .75rem; }
+  input { border: 1px solid #8886; background: transparent; color: inherit; }
+  button { border: 0; background: var(--accent); color: #fff; font-weight: 600; }
+  button.secondary { background: #8882; color: inherit; }
+  button:disabled { opacity: .5; }
+  #msg { min-height: 1.5em; margin-top: 1rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Car charger</h1>
+<p class="muted">Charging starts by itself when you plug in the car. This page lets your phone tell you when it does.</p>
+
+<section id="install" hidden>
+  <p><strong>First, add this page to your Home Screen.</strong></p>
+  <p>Tap the Share button, then <em>Add to Home Screen</em>. Then open <em>Car charger</em> from your Home Screen.</p>
+</section>
+
+<section id="unsupported" hidden>
+  <p>This browser can't receive notifications. Use Safari on an iPhone (iOS 16.4 or newer) or Chrome on Android.</p>
+</section>
+
+<section id="off" hidden>
+  <p>Enter your Vålt password to turn on notifications on this phone.</p>
+  <input id="password" type="password" autocomplete="current-password" placeholder="Vålt password">
+  <button id="turn-on">Turn on notifications</button>
+</section>
+
+<section id="on" hidden>
+  <p>✅ Notifications are on for this phone.</p>
+  <button id="test" class="secondary">Send a test notification</button>
+  <button id="turn-off" class="secondary">Turn off notifications</button>
+</section>
+
+<p id="msg" role="status"></p>
+
+<script>
+const el = id => document.getElementById(id);
+const show = id => { for (const s of ['install', 'unsupported', 'off', 'on']) el(s).hidden = s !== id; };
+const say = text => { el('msg').textContent = text; };
+
+async function post(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.ok === false) throw new Error(out.error || 'Something went wrong (HTTP ' + res.status + ').');
+  return out;
+}
+
+// Runs a button's action with the button disabled and any error shown under it.
+function action(id, run) {
+  el(id).onclick = async () => {
+    el(id).disabled = true; say('');
+    try { await run(); } catch (e) { say(e.message); } finally { el(id).disabled = false; }
+  };
+}
+
+const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let registration;
+
+action('turn-on', async () => {
+  if (await Notification.requestPermission() !== 'granted')
+    throw new Error('Notifications are blocked for this page. Allow them in the phone settings, then try again.');
+  const { key } = await (await fetch('/api/key')).json();
+  const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((key.length + 3) % 4)), c => c.charCodeAt(0));
+  const sub = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+  try {
+    await post('/api/subscribe', { password: el('password').value, subscription: sub.toJSON() });
+  } catch (e) {
+    await sub.unsubscribe();
+    throw e;
+  }
+  el('password').value = '';
+  show('on');
+  say('Done. A notification should arrive in a moment.');
+});
+
+action('test', async () => {
+  const sub = await registration.pushManager.getSubscription();
+  if (!sub) return show('off');
+  await post('/api/test', { endpoint: sub.endpoint });
+  say('Sent. It should arrive in a moment.');
+});
+
+action('turn-off', async () => {
+  const sub = await registration.pushManager.getSubscription();
+  if (sub) {
+    await post('/api/unsubscribe', { endpoint: sub.endpoint });
+    await sub.unsubscribe();
+  }
+  show('off');
+  say('Notifications are off for this phone.');
+});
+
+(async () => {
+  if (ios && !standalone) return show('install');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return show('unsupported');
+  registration = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  show((await registration.pushManager.getSubscription()) ? 'on' : 'off');
+})().catch(e => { show('unsupported'); say(e.message); });
+</script>
+</body>
+</html>

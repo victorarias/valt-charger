@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "valt-charger",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The phone page and its API live on the workers.dev address; nothing else is public.
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "public" },
+  "triggers": { "crons": ["* * * * *"] },
+  "durable_objects": { "bindings": [{ "name": "CHARGER", "class_name": "Charger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Charger"] }],
+  "observability": { "enabled": true },
+  // "1" finds the start button without pressing it.
+  "vars": { "DRY_RUN": "0" }
+}

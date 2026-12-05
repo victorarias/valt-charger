@@ -1,0 +1,32 @@
+{
+  "name": "valt-charger",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "check": "tsc --noEmit",
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "^3.1.2"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0",
+    "typescript": "^5.9.0",
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "@types/node": "^24.0.0",
+    "http_ece": "^1.2.0"
+  },
+  "description": "Starts charging on a Vålt EV charger when the car is plugged in, from a free Cloudflare Worker.",
+  "cloudflare": {
+    "bindings": {
+      "VALT_EMAIL": {
+        "description": "The email address you log in to the Vålt app with."
+      },
+      "VALT_PASSWORD": {
+        "description": "Your Vålt password. The notification page also asks for it before it turns on notifications."
+      }
+    }
+  }
+}
