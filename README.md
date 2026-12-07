@@ -81,6 +81,14 @@ Your Vålt password stays in your Cloudflare account as a secret. The phone page
 asks for it before it turns notifications on, and five wrong tries lock that for
 an hour. Logs and notifications show the charger status with its numbers hidden.
 
+## Cost
+
+Nothing, on Cloudflare's free plan. Over its first two days one copy ran 2,627
+polls a minute apart, and Cloudflare stopped none of them. An idle poll uses
+6–13 ms of CPU, a login about 40 ms and pressing Start about 35 ms. Each poll
+is two requests (the cron and the Durable Object), about 2,900 a day of the
+free plan's 100,000.
+
 ## Develop
 
 ```sh
